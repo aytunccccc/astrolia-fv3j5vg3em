@@ -99,7 +99,66 @@
     const theta = norm(280.46061837 + 360.98564736629 * T + lon);
     const asc = norm(Math.atan2(cos(theta), -(sin(theta) * cos(eps) + Math.tan(lat * rad) * sin(eps))) * deg);
     const mc = norm(Math.atan2(sin(theta), cos(theta) * cos(eps)) * deg);
-    return { asc, mc };
+    return { asc, mc, cusps: houses(theta, eps, lat, asc, mc) };
+  }
+
+  // ---------- ev sistemleri (Astro Master ile aynı seçenekler) ----------
+  let HOUSE_SYSTEM = 'placidus';
+  const HOUSE_SYSTEMS = {
+    placidus: 'Placidus', koch: 'Koch', regiomontanus: 'Regiomontanus',
+    porphyry: 'Porphyry', equal: 'Eşit Ev', whole: 'Tüm Burç (Whole Sign)'
+  };
+  function setHouseSystem(s) { if (HOUSE_SYSTEMS[s]) HOUSE_SYSTEM = s; }
+  function getHouseSystem() { return HOUSE_SYSTEM; }
+
+  function houses(ramc, eps, lat, asc, mc) {
+    const se = sin(eps), ce = cos(eps);
+    const eq = () => Array.from({ length: 12 }, (_, i) => norm(asc + i * 30));
+    // Verilen yıldız zamanında doğan ekliptik derece (enlem phi)
+    const ascAt = (st, phi) => norm(Math.atan2(cos(st), -(sin(st) * ce + Math.tan(phi * rad) * se)) * deg);
+    const finish = (c11, c12, c2, c3) => [asc, c2, c3, norm(mc + 180), norm(c11 + 180), norm(c12 + 180), norm(asc + 180), norm(c2 + 180), norm(c3 + 180), mc, c11, c12];
+    if (HOUSE_SYSTEM === 'equal') return eq();
+    if (HOUSE_SYSTEM === 'whole') { const s = Math.floor(asc / 30) * 30; return Array.from({ length: 12 }, (_, i) => norm(s + i * 30)); }
+    if (HOUSE_SYSTEM === 'porphyry') {
+      const d1 = norm(asc - mc), d2 = norm(mc + 180 - asc);
+      return finish(norm(mc + d1 / 3), norm(mc + 2 * d1 / 3), norm(asc + d2 / 3), norm(asc + 2 * d2 / 3));
+    }
+    if (Math.abs(lat) > 66) return eq(); // kutup bölgelerinde bu sistemler tanımsız → Eşit Ev
+    if (HOUSE_SYSTEM === 'regiomontanus') {
+      const f = off => ascAt(ramc + off - 90, Math.atan(Math.tan(lat * rad) * sin(off)) * deg);
+      return finish(f(30), f(60), f(120), f(150));
+    }
+    if (HOUSE_SYSTEM === 'koch') {
+      const dMc = Math.asin(se * sin(mc)), x = Math.tan(lat * rad) * Math.tan(dMc);
+      if (Math.abs(x) >= 1) return eq();
+      const ad3 = Math.asin(x) * deg / 3;
+      const f = off => ascAt(ramc + off - 90, lat);
+      return finish(f(30 - 2 * ad3), f(60 - ad3), f(120 + ad3), f(150 + 2 * ad3));
+    }
+    // Placidus
+    const tl = Math.tan(lat * rad);
+    const calc = k => {
+      let ra = ramc + [30, 60, 120, 150][k];
+      for (let i = 0; i < 60; i++) {
+        const lam = Math.atan2(sin(ra), cos(ra) * ce);
+        const x = -tl * Math.tan(Math.asin(se * Math.sin(lam)));
+        if (Math.abs(x) >= 1) return NaN;
+        const dsa = Math.acos(x) * deg, nsa = 180 - dsa;
+        const nra = [ramc + dsa / 3, ramc + 2 * dsa / 3, ramc + 180 - 2 * nsa / 3, ramc + 180 - nsa / 3][k];
+        const done = Math.abs(norm(nra - ra + 180) - 180) < 1e-9;
+        ra = nra; if (done) break;
+      }
+      return norm(Math.atan2(sin(ra), cos(ra) * ce) * deg);
+    };
+    const c = [calc(0), calc(1), calc(2), calc(3)];
+    return c.some(isNaN) ? eq() : finish(...c);
+  }
+
+  function houseOf(lon, cusps) {
+    for (let i = 0; i < 12; i++) {
+      if (norm(lon - cusps[i]) < norm(cusps[(i + 1) % 12] - cusps[i])) return i + 1;
+    }
+    return 1;
   }
 
   const KEYS = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto', 'Node'];
@@ -139,9 +198,9 @@
   function natal(y, mo, da, h, mi, lat, lon, tz) {
     const ms = localToUtcMs(y, mo, da, h, mi, tz);
     const pl = planetsAt(ms);
-    const { asc, mc } = angles(ms, lat, lon);
-    for (const k of KEYS) pl[k].house = Math.floor(norm(pl[k].lon - asc) / 30) + 1;
-    return { ms, planets: pl, asc, mc, aspects: findAspects(pl) };
+    const { asc, mc, cusps } = angles(ms, lat, lon);
+    for (const k of KEYS) pl[k].house = houseOf(pl[k].lon, cusps);
+    return { ms, lat, lon, planets: pl, asc, mc, cusps, aspects: findAspects(pl) };
   }
 
   function moonPhase(ms) {
@@ -152,11 +211,11 @@
 
   function chartAt(ms, lat, lon) {
     const pl = planetsAt(ms);
-    const { asc, mc } = angles(ms, lat, lon);
-    for (const k of KEYS) pl[k].house = Math.floor(norm(pl[k].lon - asc) / 30) + 1;
-    return { ms, planets: pl, asc, mc, aspects: findAspects(pl) };
+    const { asc, mc, cusps } = angles(ms, lat, lon);
+    for (const k of KEYS) pl[k].house = houseOf(pl[k].lon, cusps);
+    return { ms, lat, lon, planets: pl, asc, mc, cusps, aspects: findAspects(pl) };
   }
 
-  const api = { chartAt, norm, planetsAt, natal, moonPhase, localToUtcMs, angles, findAspects, KEYS, ASPECTS, signIndex: lon => Math.floor(norm(lon) / 30) };
+  const api = { houseOf, setHouseSystem, getHouseSystem, HOUSE_SYSTEMS, chartAt, norm, planetsAt, natal, moonPhase, localToUtcMs, angles, findAspects, KEYS, ASPECTS, signIndex: lon => Math.floor(norm(lon) / 30) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Astro = api;
 })(typeof window !== 'undefined' ? window : globalThis);

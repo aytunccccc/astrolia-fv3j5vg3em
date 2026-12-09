@@ -167,5 +167,64 @@ const CITIES = [
   ['Kahramanmaraş', 37.58, 36.94, 'Europe/Istanbul'], ['Sivas', 39.75, 37.02, 'Europe/Istanbul'], ['Edirne', 41.68, 26.56, 'Europe/Istanbul'],
   ['Zonguldak', 41.45, 31.8, 'Europe/Istanbul'], ['Lefkoşa', 35.19, 33.38, 'Asia/Nicosia'], ['Berlin', 52.52, 13.4, 'Europe/Berlin'],
   ['Londra', 51.51, -0.13, 'Europe/London'], ['Paris', 48.86, 2.35, 'Europe/Paris'], ['New York', 40.71, -74.01, 'America/New_York'],
-  ['Bakü', 40.41, 49.87, 'Asia/Baku']
+  ['Bakü', 40.41, 49.87, 'Asia/Baku'],
+  /* Türkiye'nin diğer illeri (il merkezi koordinatları; sıra numaraları kayıtlı kişiler için sabit kalsın diye sona eklendi) */
+  ['Adıyaman', 37.76, 38.28, 'Europe/Istanbul'],
+  ['Afyonkarahisar', 38.76, 30.54, 'Europe/Istanbul'],
+  ['Aksaray', 38.37, 34.03, 'Europe/Istanbul'],
+  ['Amasya', 40.65, 35.83, 'Europe/Istanbul'],
+  ['Ardahan', 41.12, 42.70, 'Europe/Istanbul'],
+  ['Artvin', 41.18, 41.83, 'Europe/Istanbul'],
+  ['Ağrı', 39.72, 43.05, 'Europe/Istanbul'],
+  ['Bartın', 41.63, 32.34, 'Europe/Istanbul'],
+  ['Batman', 37.88, 41.13, 'Europe/Istanbul'],
+  ['Bayburt', 40.25, 40.23, 'Europe/Istanbul'],
+  ['Bilecik', 40.14, 29.98, 'Europe/Istanbul'],
+  ['Bingöl', 38.89, 40.50, 'Europe/Istanbul'],
+  ['Bitlis', 38.40, 42.12, 'Europe/Istanbul'],
+  ['Bolu', 40.73, 31.60, 'Europe/Istanbul'],
+  ['Burdur', 37.72, 30.28, 'Europe/Istanbul'],
+  ['Düzce', 40.84, 31.16, 'Europe/Istanbul'],
+  ['Elazığ', 38.67, 39.22, 'Europe/Istanbul'],
+  ['Erzincan', 39.75, 39.49, 'Europe/Istanbul'],
+  ['Giresun', 40.90, 38.42, 'Europe/Istanbul'],
+  ['Gümüşhane', 40.46, 39.48, 'Europe/Istanbul'],
+  ['Hakkâri', 37.57, 43.74, 'Europe/Istanbul'],
+  ['Isparta', 37.77, 30.55, 'Europe/Istanbul'],
+  ['Iğdır', 39.92, 44.05, 'Europe/Istanbul'],
+  ['Karabük', 41.20, 32.63, 'Europe/Istanbul'],
+  ['Karaman', 37.18, 33.22, 'Europe/Istanbul'],
+  ['Kars', 40.61, 43.10, 'Europe/Istanbul'],
+  ['Kastamonu', 41.38, 33.78, 'Europe/Istanbul'],
+  ['Kilis', 36.72, 37.12, 'Europe/Istanbul'],
+  ['Kütahya', 39.42, 29.98, 'Europe/Istanbul'],
+  ['Kırklareli', 41.73, 27.23, 'Europe/Istanbul'],
+  ['Kırıkkale', 39.84, 33.51, 'Europe/Istanbul'],
+  ['Kırşehir', 39.15, 34.16, 'Europe/Istanbul'],
+  ['Mardin', 37.31, 40.73, 'Europe/Istanbul'],
+  ['Muş', 38.73, 41.49, 'Europe/Istanbul'],
+  ['Nevşehir', 38.62, 34.71, 'Europe/Istanbul'],
+  ['Niğde', 37.97, 34.68, 'Europe/Istanbul'],
+  ['Ordu', 40.98, 37.88, 'Europe/Istanbul'],
+  ['Osmaniye', 37.08, 36.25, 'Europe/Istanbul'],
+  ['Rize', 41.02, 40.52, 'Europe/Istanbul'],
+  ['Siirt', 37.84, 41.95, 'Europe/Istanbul'],
+  ['Sinop', 42.03, 35.15, 'Europe/Istanbul'],
+  ['Tokat', 40.31, 36.55, 'Europe/Istanbul'],
+  ['Tunceli', 39.11, 39.55, 'Europe/Istanbul'],
+  ['Uşak', 38.68, 29.40, 'Europe/Istanbul'],
+  ['Yalova', 40.66, 29.27, 'Europe/Istanbul'],
+  ['Yozgat', 39.82, 34.81, 'Europe/Istanbul'],
+  ['Çanakkale', 40.15, 26.40, 'Europe/Istanbul'],
+  ['Çankırı', 40.65, 33.51, 'Europe/Istanbul'],
+  ['Çorum', 40.55, 34.95, 'Europe/Istanbul'],
+  ['Şırnak', 37.52, 42.46, 'Europe/Istanbul']
 ];
+
+// Menüde Türkiye illeri alfabetik (Türkçe sıralama), ardından yurt dışı/KKTC; değerler CITIES sırasını korur
+function cityOrder() {
+  const tr = [], ab = [];
+  CITIES.forEach((c, i) => (c[3] === 'Europe/Istanbul' ? tr : ab).push(i));
+  tr.sort((a, b) => CITIES[a][0].localeCompare(CITIES[b][0], 'tr'));
+  return tr.concat(ab);
+}

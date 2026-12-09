@@ -67,7 +67,7 @@
 
   // ---------- HARİTA ----------
   const fCity = $('fCity');
-  CITIES.forEach((c, i) => fCity.add(new Option(c[0], i)));
+  cityOrder().forEach(i => fCity.add(new Option(CITIES[i][0], i)));
   fCity.add(new Option('Diğer (elle gir)', 'x'));
   fCity.value = '0';
   fCity.onchange = () => { $('manual').style.display = fCity.value === 'x' ? 'block' : 'none'; };
@@ -84,7 +84,7 @@
       o += `<text x="${gx}" y="${gy}" fill="${SIGN_COLORS[SIGNS[i].el]}" font-size="20" text-anchor="middle" dominant-baseline="central">${gl(i)}</text>`;
     }
     for (let h = 0; h < 12; h++) {
-      const a = ch.asc + h * 30, [x1, y1] = pt(a, R3), [x2, y2] = pt(a, R2), [nx, ny] = pt(a + 15, R3 - 12);
+      const a = ch.cusps[h], [x1, y1] = pt(a, R3), [x2, y2] = pt(a, R2), [nx, ny] = pt(a + norm(ch.cusps[(h + 1) % 12] - a) / 2, R3 - 12);
       o += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${h % 3 === 0 ? '#f4c96a' : '#352d78'}" stroke-width="${h % 3 === 0 ? 1.6 : 1}"/>`;
       o += `<text x="${nx}" y="${ny}" fill="#6f68b0" font-size="10" text-anchor="middle" dominant-baseline="central">${h + 1}</text>`;
     }
@@ -130,7 +130,74 @@
     return out.join('');
   }
 
+  // ---------- ek bölümler: sanal noktalar, Chiron/asteroidler, açılar, sabit yıldızlar, orta noktalar ----------
+  const PT = window.Points, MC_ = { soft: '#6fe0a6', hard: '#ff7d8d', neutral: '#f4c96a', minor: '#9d98d0' };
+  const pRow = (k, o, withHouse) => `<tr><td class="g" style="font-size:${PT.glyphOf(k).length > 1 ? 12 : 18}px">${PT.glyphOf(k) + (PT.glyphOf(k).length > 1 ? '' : TXT)}</td><td>${PT.nameOf(k)}${o.retro ? ' ℞' : ''}</td><td>${gl(signOf(o.lon))} ${sg(signOf(o.lon)).n}</td><td>${fmtDeg(o.lon)}</td><td>${withHouse ? o.house + '. ev' : ''}</td></tr>`;
+  const tbl = (title, rows, note) => `<div class="card"><h2>${title}</h2><table><tr><th></th><th>Nokta</th><th>Burç</th><th>Derece</th><th>Ev</th></tr>${rows}</table>${note ? `<p class="note">${note}</p>` : ''}</div>`;
+
+  function extraCards(ch) {
+    const X = ch.extra, has = k => X[k];
+    const bodies = PT.BODY_ORDER.filter(has).concat(['Lilith']).map(k => pRow(k, X[k], true)).join('');
+    const sens = ['SNode', 'Fortune', 'Spirit', 'Vertex', 'East'].map(k => pRow(k, X[k], true)).join('');
+    const cusps = ch.cusps.map((c, i) => `<tr><td></td><td>${i + 1}. ev</td><td>${gl(signOf(c))} ${sg(signOf(c)).n}</td><td>${fmtDeg(c)}</td><td></td></tr>`).join('');
+    const asp = PT.aspectsAll(ch);
+    const aRow = a => `<tr><td class="g" style="font-size:14px">${PT.glyphOf(a.a)}${TXT}</td><td>${PT.nameOf(a.a)} · ${PT.nameOf(a.b)}</td><td colspan="2" style="color:${MC_[a.type.tone]}">${a.type.name}</td><td>${a.orb.toFixed(1)}°</td></tr>`;
+    const major = asp.filter(a => a.type.major), minor = asp.filter(a => !a.type.major);
+    const stars = PT.starHits(ch).map(s => `<tr><td class="g">★</td><td>${s.star}</td><td colspan="2">${PT.nameOf(s.key)} ile kavuşum</td><td>${s.orb.toFixed(1)}°</td></tr>`).join('');
+    const starTxt = PT.starHits(ch).slice(0, 6).map(s => `<p style="margin:6px 0"><b>${PT.nameOf(s.key)} – ${s.star}:</b> ${s.text}.</p>`).join('');
+    const mp = PT.midpoints(ch);
+    const mpRows = mp.hits.slice(0, 20).map(h => `<tr><td class="g" style="font-size:14px">${PT.glyphOf(h.k)}${TXT}</td><td>${PT.nameOf(h.k)}</td><td colspan="2">${PT.nameOf(h.a)}/${PT.nameOf(h.b)} ${h.opp ? 'karşı noktası' : 'orta noktası'}</td><td>${h.orb.toFixed(1)}°</td></tr>`).join('');
+    const mpAll = mp.mids.map(m => `<tr><td></td><td>${PT.nameOf(m.a)}/${PT.nameOf(m.b)}</td><td>${gl(signOf(m.lon))} ${sg(signOf(m.lon)).n}</td><td>${fmtDeg(m.lon)}</td><td></td></tr>`).join('');
+    return tbl('Chiron ve Asteroidler', bodies, (has('Chiron') ? '' : 'Bu doğum tarihi için Chiron ve asteroid verisi yok (1920–2060 arası desteklenir). ') + 'Konumlar NASA/JPL verisine dayanır. Lilith, ortalama Kara Ay’dır.')
+      + tbl('Sanal Noktalar', sens, 'Şans ve Ruh noktaları gündüz/gece doğumuna göre hesaplanır.')
+      + `<div class="card"><h2>Ev Başlangıçları (${A.HOUSE_SYSTEMS[A.getHouseSystem()]})</h2><table><tr><th></th><th>Ev</th><th>Burç</th><th>Derece</th><th></th></tr>${cusps}</table></div>`
+      + `<div class="card"><h2>Açılar</h2><table><tr><th></th><th>Noktalar</th><th colspan="2">Açı</th><th>Orb</th></tr>${major.map(aRow).join('') || '<tr><td colspan="5">Belirgin açı yok</td></tr>'}</table>`
+      + `<details style="margin-top:10px"><summary style="cursor:pointer;color:var(--acc)">Küçük açılar (${minor.length})</summary><table>${minor.map(aRow).join('') || '<tr><td>Yok</td></tr>'}</table></details>`
+      + `<p class="note">Yeşil uyumlu, kırmızı gerilimli, sarı kavuşum, gri küçük açılardır. Chiron, asteroid ve Lilith açılarında orb daha dardır.</p></div>`
+      + `<div class="card"><h2>Sabit Yıldızlar</h2>${stars ? `<table><tr><th></th><th>Yıldız</th><th colspan="2">Temas</th><th>Orb</th></tr>${stars}</table><h3>Anlamları</h3>${starTxt}` : '<p style="margin:0">Bu haritada 1° içinde yakın temas eden belirgin sabit yıldız yok.</p>'}<p class="note">Yaklaşık konumlar; 1° orb ile ana gezegenler, Yükselen, Orta Gök ve Düğüm taranır.</p></div>`
+      + `<div class="card"><h2>Orta Noktalar</h2>${mpRows ? `<table><tr><th></th><th>Nokta</th><th colspan="2">Orta nokta</th><th>Orb</th></tr>${mpRows}</table>` : '<p style="margin:0">1° içinde belirgin orta nokta teması yok.</p>'}`
+      + `<details style="margin-top:10px"><summary style="cursor:pointer;color:var(--acc)">Tüm orta noktalar (${mp.mids.length})</summary><table>${mpAll}</table></details></div>`;
+  }
+
+  function interpretExtra(ch) {
+    const X = ch.extra, out = [];
+    ['Chiron', 'Lilith', 'Ceres', 'Pallas', 'Juno', 'Vesta', 'SNode', 'Fortune', 'Vertex'].forEach(k => {
+      const o = X[k]; if (!o) return; const i = signOf(o.lon), m = PT.META[k];
+      out.push(`<h3>${m.g + (m.g.length > 1 ? '' : TXT)} ${m.n} – ${sg(i).n}${o.retro ? ' ℞' : ''}</h3><p>${m.d}. ${sg(i).style} bir yapıda; bu enerji ${o.house}. evde (${HOUSES[o.house - 1]}) kendini gösteriyor.</p>`);
+    });
+    return out.join('');
+  }
+
+  // ---------- yapay zeka yorumu (isteğe bağlı; kullanıcının kendi API anahtarı gerekir) ----------
+  function chartSummary(ch, name) {
+    const L = k => { const o = k in ch.planets ? ch.planets[k] : ch.extra[k]; return `${PT.nameOf(k)}: ${sg(signOf(o.lon)).n} ${fmtDeg(o.lon)}, ${o.house}. ev${o.retro ? ', geri' : ''}`; };
+    const keys = [...PT.MAIN, 'Node', ...PT.BODY_ORDER.filter(k => ch.extra[k]), 'Lilith', 'Fortune'];
+    const asp = PT.aspectsAll(ch).filter(a => a.type.major).slice(0, 18).map(a => `${PT.nameOf(a.a)} ${a.type.name} ${PT.nameOf(a.b)} (${a.orb.toFixed(1)}°)`);
+    return `Kişi: ${name || 'İsimsiz'}\nEv sistemi: ${A.HOUSE_SYSTEMS[A.getHouseSystem()]}\nYükselen: ${sg(signOf(ch.asc)).n} ${fmtDeg(ch.asc)}\nOrta Gök: ${sg(signOf(ch.mc)).n} ${fmtDeg(ch.mc)}\n` + keys.map(L).join('\n') + '\nAçılar: ' + asp.join('; ');
+  }
+  async function aiReadChart(ch, name, box) {
+    const key = (lsGet('astrolia_settings') || {}).aiKey;
+    if (!key) { box.textContent = 'Yapay zeka yorumu için Ayarlar sekmesinden API anahtarını girmelisin.'; return; }
+    box.textContent = 'Yorum yazılıyor… (yarım dakika kadar sürebilir)';
+    try {
+      const r = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-5-5', max_tokens: 2500,
+          system: 'Sen deneyimli, sıcak bir astroloğusun. Verilen doğum haritasını Türkçe, sade ve anlaşılır dille yorumla. Başlıklar: Genel karakter, Duygusal dünya, Aşk ve ilişkiler, Kariyer ve para, Chiron ve gölge yanlar, Dikkat edilecek açılar, Tavsiye. Yaklaşık 700 kelime yaz. Kesin kehanet verme, tıbbi/hukuki/finansal tavsiye verme, korkutucu ifadelerden kaçın. Markdown işareti kullanma, sadece düz metin ve boş satırla ayrılmış paragraflar yaz.',
+          messages: [{ role: 'user', content: chartSummary(ch, name) }]
+        })
+      });
+      const j = await r.json();
+      if (!r.ok) { box.textContent = 'Hata: ' + ((j.error && j.error.message) || r.status); return; }
+      const text = (j.content || []).map(c => c.text || '').join('');
+      box.innerHTML = ''; text.split(/\n{2,}/).forEach(p => { const e = document.createElement('p'); e.textContent = p.replace(/[#*]/g, '').trim(); if (e.textContent) box.appendChild(e); });
+    } catch (e) { box.textContent = 'Bağlantı hatası: internet bağlantını ve API anahtarını kontrol et.'; }
+  }
+
   function renderChart(ch, name) {
+    PT.enrich(ch);
     const P = ch.planets, si = signOf(P.Sun.lon), mi = signOf(P.Moon.lon), ai = signOf(ch.asc);
     const rows = A.KEYS.map(k => `<tr><td class="g">${PLANETS[k].g + TXT}</td><td>${PLANETS[k].n}${P[k].retro ? ' ℞' : ''}</td><td>${gl(signOf(P[k].lon))} ${sg(signOf(P[k].lon)).n}</td><td>${fmtDeg(P[k].lon)}</td><td>${P[k].house}. ev</td></tr>`).join('');
     const extra = `<tr><td class="g">AC</td><td>Yükselen</td><td>${gl(ai)} ${sg(ai).n}</td><td>${fmtDeg(ch.asc)}</td><td>1. ev</td></tr><tr><td class="g">MC</td><td>Gökyüzü Ortası</td><td>${gl(signOf(ch.mc))} ${sg(signOf(ch.mc)).n}</td><td>${fmtDeg(ch.mc)}</td><td>–</td></tr>`;
@@ -140,9 +207,11 @@
         <div class="big3"><div><small>Güneş</small><em>${gl(si)}</em><b>${sg(si).n}</b></div><div><small>Ay</small><em>${gl(mi)}</em><b>${sg(mi).n}</b></div><div><small>Yükselen</small><em>${gl(ai)}</em><b>${sg(ai).n}</b></div></div></div>
       <div class="card">${drawWheel(ch)}<p class="note" style="text-align:center">Yeşil çizgi uyumlu, kırmızı gerilimli, sarı kavuşum açılarıdır.</p></div>
       <div class="card"><h2>Gezegen Konumları</h2><table><tr><th></th><th>Gezegen</th><th>Burç</th><th>Derece</th><th>Ev</th></tr>${rows}${extra}</table></div>
-      <div class="card"><h2>Yorumun</h2>${interpret(ch)}</div>
-      <div class="card"><h2>Açılar</h2><table><tr><th></th><th>Gezegenler</th><th colspan="2">Açı</th><th>Orb</th></tr>${asp || '<tr><td colspan="5">Belirgin açı yok</td></tr>'}</table>
-      <p class="note">Hesaplar tropikal zodyak ve eşit ev sistemine göre yapılır. Gezegen konumları yaklaşık (birkaç yay dakikası) doğruluktadır.</p></div>`;
+      ${extraCards(ch)}
+      <div class="card"><h2>Yorumun</h2>${interpret(ch)}${interpretExtra(ch)}</div>
+      <div class="card noprint"><h2>Yapay Zeka Yorumu ✦</h2><p class="note" style="margin-top:0">Haritanı yapay zeka sana özel yazılmış bir yorumla anlatır. Kullanmak için Ayarlar'da API anahtarı gerekir.</p><button class="go" id="btnAI" style="margin-top:8px">Yapay zeka yorumu yaz</button><div id="aiOut" style="margin-top:12px"></div></div>
+      <div class="card"><p class="note" style="margin:0">Hesaplar tropikal zodyak ve ${A.HOUSE_SYSTEMS[A.getHouseSystem()]} ev sistemine göre yapılır (Ayarlar'dan değiştirilebilir). Gezegen konumları yaklaşık (birkaç yay dakikası) doğruluktadır.</p></div>`;
+    $('btnAI').onclick = () => aiReadChart(ch, name, $('aiOut'));
   }
 
   $('btnChart').onclick = () => {
@@ -157,7 +226,34 @@
     renderChart(ch, name);
     lsSet('astrolia_profile', { name, date, time, city: fCity.value, lat, lon, tz });
     const sIdx = signOf(ch.planets.Sun.lon); curSign = sIdx; lsSet('astrolia_sign', sIdx); renderToday();
-    $('chartOut').scrollIntoView({ behavior: 'smooth' });
+    if (!window.__noScroll) $('chartOut').scrollIntoView({ behavior: 'smooth' });
+  };
+
+  // ---------- AYARLAR ----------
+  const hsSel = $('setHouse');
+  Object.entries(A.HOUSE_SYSTEMS).forEach(([k, n]) => hsSel.add(new Option(n, k)));
+  const HS_INFO = {
+    placidus: 'Astro Master ve çoğu astroloji programının varsayılanı. Evler zamana göre bölünür, genişlikleri farklıdır.',
+    koch: 'Placidus\'a benzer, doğum yeri sistemi olarak da bilinir. Özellikle Almanya\'da yaygındır.',
+    regiomontanus: 'Gök ekvatorunu 30°\'lik dilimlere böler. Geleneksel/horary astrolojide yaygındır.',
+    porphyry: 'Yükselen ile Orta Gök arasındaki yayı üçe böler. Basit ve hızlı bir sistemdir.',
+    equal: 'Her ev tam 30°dir ve Yükselen derecesinden başlar.',
+    whole: 'Yükselen burcun tamamı 1. evdir; her burç bir ev olur. Kadim astrolojide kullanılır.'
+  };
+  const settings = lsGet('astrolia_settings') || {};
+  if (settings.house) A.setHouseSystem(settings.house);
+  hsSel.value = A.getHouseSystem();
+  const showInfo = () => { $('setHouseInfo').textContent = HS_INFO[hsSel.value]; };
+  showInfo();
+  $('setAIKey').value = settings.aiKey || '';
+  $('setAIKey').onchange = () => { settings.aiKey = $('setAIKey').value.trim(); lsSet('astrolia_settings', settings); toast(settings.aiKey ? 'Anahtar bu cihaza kaydedildi' : 'Anahtar silindi'); };
+  hsSel.onchange = () => {
+    A.setHouseSystem(hsSel.value); settings.house = hsSel.value; lsSet('astrolia_settings', settings); showInfo();
+    window.__noScroll = true;
+    if ($('chartOut').innerHTML.trim()) $('btnChart').onclick();
+    const on = document.querySelector('#aTabs button.on'); if (on) on.click();
+    window.__noScroll = false;
+    toast('Ev sistemi: ' + A.HOUSE_SYSTEMS[hsSel.value]);
   };
 
   // ---------- UYUM ----------

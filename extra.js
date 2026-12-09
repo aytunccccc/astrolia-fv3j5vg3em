@@ -68,7 +68,7 @@
   const noPeople = '<div class="card"><p>Önce <b>Harita</b> sekmesinde bir doğum haritası çıkar; kişi otomatik kaydedilir. Sinastri için iki kişi gerekir.</p></div>';
 
   // ================= ANALİZ =================
-  const MODES = [['transit', 'Transit'], ['prog', 'Progres'], ['sark', 'Solar Ark'], ['solar', 'Solar Dönüş'], ['lunar', 'Ay Dönüşü'], ['syn', 'Sinastri'], ['comp', 'Kompozit'], ['dav', 'Davison']];
+  const MODES = [['transit', 'Transit'], ['prog', 'Progres'], ['sark', 'Solar Ark'], ['solar', 'Solar Dönüş'], ['lunar', 'Ay Dönüşü'], ['syn', 'Sinastri'], ['comp', 'Kompozit'], ['dav', 'Davison'], ['harm', 'Harmonik'], ['astro', 'Astrokartografi'], ['rect', 'Saat Düzeltme']];
   let mode = 'transit';
   const pad = n => String(n).padStart(2, '0');
   const dtLocal = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -78,17 +78,18 @@
   function run() {
     [...$('aTabs').children].forEach(b => b.classList.toggle('on', b.dataset.m === mode));
     $('aBWrap').style.display = ['syn', 'comp', 'dav'].includes(mode) ? 'block' : 'none';
-    $('aDWrap').style.display = ['syn', 'comp', 'dav'].includes(mode) ? 'none' : 'block';
+    $('aDWrap').style.display = ['syn', 'comp', 'dav', 'harm', 'astro', 'rect'].includes(mode) ? 'none' : 'block';
     const out = $('aOut');
     if (!people.length) { out.innerHTML = noPeople; return; }
     if (['syn', 'comp', 'dav'].includes(mode) && people.length < 2) { out.innerHTML = '<div class="card"><p>Bu analiz için <b>iki kişi</b> gerekir. Harita sekmesinde ikinci bir kişinin doğum bilgisini girip haritasını çıkar, sonra buraya dön.</p></div>'; return; }
     const pA = people[+$('aP').value] || people[0], nA = natalOf(pA), when = new Date($('aDate').value).getTime() || Date.now();
     const keys10 = A.KEYS.filter(k => k !== 'Node');
     let h = '';
+    if (window.AdvModes && window.AdvModes[mode]) { window.AdvModes[mode]({ out, pA, nA, when, rerun: run }); return; }
     if (mode === 'transit') {
-      const pl = A.planetsAt(when); for (const k of A.KEYS) pl[k].house = Math.floor(norm(pl[k].lon - nA.asc) / 30) + 1;
+      const pl = A.planetsAt(when); for (const k of A.KEYS) pl[k].house = A.houseOf(pl[k].lon, nA.cusps);
       const asp = cross(pl, nA.planets, keys10, [...keys10, 'Node'], () => 3);
-      h = `<div class="card"><h2>Transit – ${label(pA)}</h2><p class="note" style="margin:0">${new Date(when).toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' })} anındaki gökyüzü ve senin doğum haritan.</p></div>` + posTable('Transit Gezegenler (natal evlerinde)', pl, true) + aspTable('Transit – Natal Açılar', asp, 'Transit', 'Natal', true);
+      h = `<div class="card"><h2>Transit – ${label(pA)}</h2><p class="note" style="margin:0">${new Date(when).toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short' })} anındaki gökyüzü ve senin doğum haritan.</p></div>` + posTable('Transit Gezegenler (natal evlerinde)', pl, true) + aspTable('Transit – Natal Açılar', asp, 'Transit', 'Natal', true) + (window.AdvModes && window.AdvModes.transitExtra ? window.AdvModes.transitExtra(nA, when) : '');
     } else if (mode === 'prog' || mode === 'sark') {
       const age = (when - nA.ms) / (365.2422 * 86400000);
       let pl, arc = 0;
@@ -116,9 +117,9 @@
         h = `<div class="card hero"><h2>Sinastri</h2><p class="sub">${label(pA)} &amp; ${label(pB)}</p><div class="ring" style="background:conic-gradient(${col} ${sc * 3.6}deg,#2a2360 0)"><div style="color:${col}">%${sc}</div></div><p class="sub">${soft} uyumlu · ${hard} gerilimli · ${conj} kavuşum</p></div>` + aspTable('İlişki Haritası Açıları', asp, pA.name || 'A', pB.name || 'B', true, 24);
       } else if (mode === 'comp') {
         const pl = {}; A.KEYS.forEach(k => { pl[k] = { lon: mid(nA.planets[k].lon, nB.planets[k].lon), retro: false }; });
-        const asc = mid(nA.asc, nB.asc), mc = mid(nA.mc, nB.mc);
-        A.KEYS.forEach(k => pl[k].house = Math.floor(norm(pl[k].lon - asc) / 30) + 1);
-        const ch = { planets: pl, asc, mc, aspects: A.findAspects(pl) };
+        const asc = mid(nA.asc, nB.asc), mc = mid(nA.mc, nB.mc), cusps = nA.cusps.map((c, i) => mid(c, nB.cusps[i]));
+        A.KEYS.forEach(k => pl[k].house = A.houseOf(pl[k].lon, cusps));
+        const ch = { planets: pl, asc, mc, cusps, aspects: A.findAspects(pl) };
         const s = sg(signOf(pl.Sun.lon)), m = sg(signOf(pl.Moon.lon)), v = sg(signOf(pl.Venus.lon));
         h = `<div class="card"><h2>Kompozit Harita</h2><p class="note" style="margin:0">${label(pA)} &amp; ${label(pB)} – iki haritanın orta noktalarından oluşan ilişki haritası.</p><p>İlişkinin özü <b>${s.n}</b>: ${s.style} bir ortak amaç. Duygusal ortak dilin <b>${m.n}</b> (${m.style}); sevgi biçiminiz <b>${v.n}</b> burcunun tarzında.</p></div>` + wheelCard(ch, 'Kompozit Harita') + posTable('Kompozit Gezegenler', pl, true, ascRows(ch));
       } else {
@@ -133,7 +134,7 @@
   // ================= TAKVİM =================
   let cmode = 'moon';
   [['moon', 'Ay Takvimi'], ['hours', 'Gezegen Saatleri']].forEach(([k, n]) => { const b = document.createElement('button'); b.textContent = n; b.dataset.m = k; b.onclick = () => { cmode = k; runCal(); }; $('cTabs').appendChild(b); });
-  CITIES.forEach((c, i) => $('cCity').add(new Option(c[0], i)));
+  cityOrder().forEach(i => $('cCity').add(new Option(CITIES[i][0], i)));
   const sp = lsGet('astrolia_profile'); $('cCity').value = sp && sp.city !== 'x' && sp.city !== undefined ? sp.city : '0';
   $('cDate').value = dtLocal(new Date()).slice(0, 10);
   const MPH = ['🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘'];

@@ -145,6 +145,23 @@ nav button{font-size:10.5px}
     <div id="signDetail"></div>
   </section>
 
+  <!-- AYARLAR -->
+  <section id="s-settings">
+    <div class="card">
+      <h2>Ayarlar</h2>
+      <label class="f">Ev sistemi</label>
+      <select id="setHouse"></select>
+      <p class="note" id="setHouseInfo"></p>
+      <p class="note">Başka bir astroloji uygulamasıyla karşılaştırıyorsan orada seçili olan ev sistemini burada da seç. Yükselen, Orta Gök ve gezegenlerin burçları değişmez; sadece evlerin sınırları ve gezegenlerin düştüğü evler değişir.</p>
+    </div>
+    <div class="card">
+      <h2>Yapay Zeka Yorumu</h2>
+      <label class="f">Anthropic API anahtarı (isteğe bağlı)</label>
+      <input id="setAIKey" type="password" autocomplete="off" placeholder="sk-ant-...">
+      <p class="note">Anahtarı girersen Harita sekmesinde yapay zeka, haritana özel yorum yazar. Anahtar sadece bu cihazda saklanır ve yalnızca yorum istediğinde Anthropic'e gönderilir. Her yorum için küçük bir API ücreti oluşur. Boş bırakırsan yapay zeka kapalı kalır, diğer her şey çalışır.</p>
+    </div>
+  </section>
+
   <p class="disc">Astrolia eğlence ve kişisel farkındalık amaçlıdır; tıbbi, hukuki veya finansal tavsiye yerine geçmez.</p>
 </main>
 <nav>
@@ -154,11 +171,16 @@ nav button{font-size:10.5px}
   <button data-t="cal"><i>☾︎</i>Takvim</button>
   <button data-t="compat"><i>♡</i>Uyum</button>
   <button data-t="signs"><i>♈︎</i>Burçlar</button>
+  <button data-t="settings"><i>⚙︎</i>Ayarlar</button>
 </nav>
 <script src="gate.js"></script>
 <script src="astro.js"></script>
 <script src="data.js"></script>
+<script src="ephem.js"></script>
+<script src="points.js"></script>
 <script src="app.js"></script>
 <script src="extra.js"></script>
+<script src="world.js"></script>
+<script src="advanced.js"></script>
 </body>
 </html>
